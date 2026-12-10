@@ -240,6 +240,8 @@ nav.tabs button.fab{justify-self:center;width:58px;height:58px;border-radius:29p
 .moodb .e{font-size:30px;line-height:1}
 .breath{width:150px;height:150px;border-radius:50%;background:var(--green-soft);margin:6px auto;display:grid;place-items:center;font-weight:800;color:var(--green-ink);animation:breath 12s ease-in-out infinite}
 @keyframes breath{0%,100%{transform:scale(.72)}33%{transform:scale(1)}66%{transform:scale(1)}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.quickf .in{min-height:48px}
 </style>
 
 </head>
@@ -253,7 +255,7 @@ nav.tabs button.fab{justify-self:center;width:58px;height:58px;border-radius:29p
 document.documentElement.lang = 'fr';
 
 /* ---------- Constantes ---------- */
-var VERSION = '1.3.2 bêta';
+var VERSION = '1.4 bêta';
 var SB_URL = 'https://xharmnblourepplhzmaf.supabase.co';
 var SB_KEY = 'sb_publishable_SW6FWKpPXTBnQ62HRLr92Q_6B9Loij_';
 var BUILD = Number(window.BS_BUILD || 0);
@@ -409,9 +411,9 @@ function paidSum(it) { return (it.payments || []).reduce(function (a, p) { retur
 function remaining(it) { return Math.max(0, (Number(it.amount) || 0) - paidSum(it)); }
 
 /* Récurrences */
-var RECUR = { '': 'Jamais', hebdo: 'Chaque semaine', mensuel: 'Chaque mois', annuel: 'Chaque année' };
+var RECUR = { '': 'Une seule fois', quotidien: 'Chaque jour', hebdo: 'Chaque semaine', mensuel: 'Chaque mois', annuel: 'Chaque année' };
 function addMonths(s, n) { var d = parse(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last)); return iso(d); }
-function nextDue(s, r) { return r === 'hebdo' ? addDays(s, 7) : r === 'mensuel' ? addMonths(s, 1) : r === 'annuel' ? addMonths(s, 12) : null; }
+function nextDue(s, r) { return r === 'quotidien' ? addDays(s, 1) : r === 'hebdo' ? addDays(s, 7) : r === 'mensuel' ? addMonths(s, 1) : r === 'annuel' ? addMonths(s, 12) : null; }
 function completeItem(it) {
   it.done = true; it.doneAt = today();
   if (it.personId) { var p = person(it.personId); if (p && it.type !== 'dette') p.last = today(); }
@@ -504,6 +506,19 @@ function cotiReminder(c) {
 var FETES = { "Jour de l'An": 'Bonne et heureuse année {nom} ! Que cette nouvelle année vous apporte santé, paix et prospérité.', 'Noël': 'Joyeux Noël {nom} ! Que la paix et la joie de Noël remplissent votre foyer.', 'Lundi de Pâques': 'Joyeuses Pâques {nom} ! Que la lumière de la Résurrection vous accompagne.', 'Tabaski': 'Bonne fête de Tabaski {nom} ! Que Dieu accepte vos prières et bénisse votre famille.', 'Korité': 'Bonne fête de Korité {nom} ! Que Dieu exauce vos prières. Aïd Moubarak.', "Fête de l'Indépendance": 'Bonne fête de l\'Indépendance {nom} ! Vive la Côte d\'Ivoire.' };
 function feteKey(label) { var k = String(label).replace(/ \(date à confirmer\)/, ''); return FETES[k] ? k : ''; }
 function feteMsg(k, p) { var t = FETES[k] || ''; if (saysVous(p)) return t.replace('{nom}', p.name); return t.replace('{nom}', p.name).replace(/vous apporte/, 't\'apporte').replace(/votre foyer/, 'ton foyer').replace(/vous accompagne/, 't\'accompagne').replace(/vos prières/g, 'tes prières').replace(/votre famille/, 'ta famille'); }
+
+/* Faire le tri des retards */
+function lateItems() { var t = today(); return S.items.filter(function (i) { return !i.done && i.due && diff(i.due, t) >= 2; }).sort(function (a, b) { return a.due < b.due ? -1 : 1; }); }
+function V_tri() {
+  var L = lateItems(), h = '<div class="screen">' + head('Faire le tri');
+  if (!L.length) return h + '<section class="card empty"><p>Rien en retard. Tout est à jour, bravo.</p><button type="button" class="btn btn-green" data-act="tab" data-to="home">Retour à l\'accueil</button></section></div>';
+  h += '<p class="muted">Ce qui traîne finit par peser. Pour chaque élément : c\'est fait, on reporte, ou on supprime.</p><div class="stack" style="gap:12px">' + L.slice(0, 20).map(function (it) {
+    var pp = it.personId ? person(it.personId) : null;
+    return '<section class="card" style="gap:10px"><div class="stack" style="gap:2px"><span class="ttl" style="font-weight:800">' + esc(it.title) + '</span><span class="sub">' + esc([pp ? pp.name : '', 'prévu ' + rel(it.due).toLowerCase()].filter(Boolean).join(' · ')) + '</span></div>' +
+      '<div class="grid2"><button type="button" class="btn btn-green" data-act="triDone" data-id="' + it.id + '">' + ic('check', 16) + ' C\'est fait</button><button type="button" class="btn btn-ghost" data-act="triMove" data-id="' + it.id + '" data-n="1">Demain</button><button type="button" class="btn btn-ghost" data-act="triMove" data-id="' + it.id + '" data-n="7">Dans une semaine</button><button type="button" class="btn btn-ghost" data-act="triDel" data-id="' + it.id + '">' + ic('x', 16) + ' Supprimer</button></div></section>';
+  }).join('') + '</div>';
+  return h + '</div>';
+}
 
 /* Récap du soir */
 function recapData() {
@@ -1018,7 +1033,7 @@ function waBlock(compact) {
   if (!WA_SUPPORTED || !N || !N.CallNotes) return '';
   if (WA_OK) return compact ? '' : '<div class="row between" style="min-height:48px"><span style="font-weight:600">Appels WhatsApp</span><span class="small" style="color:var(--green-ink);font-weight:700">' + ic('check', 16) + ' Pris en compte</span></div>';
   var txt = 'WhatsApp n\'inscrit pas ses appels dans le journal du téléphone. Autorisez Best Support à voir uniquement la notification « appel en cours » de WhatsApp (le nom et la durée), jamais vos messages.';
-  if (compact) return '<div class="note">' + ic('phone', 18) + '<span class="grow">Vos appels WhatsApp peuvent aussi compter : contact noté et note après l\'appel.</span><button type="button" class="btn-link" style="min-height:24px" data-act="waAllow">Autoriser</button><button type="button" class="iconbtn" style="width:32px;height:32px;min-height:32px" data-act="waHide" aria-label="Masquer">' + ic('x', 14) + '</button></div>';
+  if (compact) return '<div class="note">' + ic('phone', 18) + '<span class="grow">Vos appels WhatsApp peuvent aussi compter : contact noté et note après l\'appel.</span><button type="button" class="btn-link" style="min-height:40px" data-act="waAllow">Autoriser</button><button type="button" class="iconbtn" style="width:32px;height:32px;min-height:32px" data-act="waHide" aria-label="Masquer">' + ic('x', 14) + '</button></div>';
   return '<div class="stack" style="gap:8px;padding-top:6px"><span style="font-weight:600">Appels WhatsApp</span><p class="small muted">' + txt + '</p><button type="button" class="btn btn-ghost" data-act="waAllow">' + ic('phone', 18) + ' Autoriser les appels WhatsApp</button></div>';
 }
 function syncCalls(manual) {
@@ -1104,7 +1119,7 @@ function loadDemo() {
 function clearDemo() { S.people = []; S.items = []; S.contacts = []; S.tontines = []; S.gifts = []; S.checks = {}; S.snooze = {}; S.demo = false; }
 
 /* ---------- Navigation ---------- */
-var TAB_OF = { recap: 'home', money: 'plus', pause: 'home', fams: 'plus', fam: 'plus', vdone: 'home', mood: 'home', fete: 'people', vanswer: 'home', vconfirm: 'home', audio: 'people', cotis: 'plus', coti: 'plus', cotiForm: 'plus', join: 'plus', search: 'home', calendars: 'agenda', home: 'home', people: 'people', person: 'people', messages: 'people', importContacts: 'people', agenda: 'agenda', item: 'agenda', plus: 'plus', bilan: 'plus', routines: 'plus', routine: 'plus', about: 'plus', settings: 'plus', gifts: 'plus', giftForm: 'plus', tontines: 'plus', tontine: 'plus', tontineForm: 'plus' };
+var TAB_OF = { tri: 'home', recap: 'home', money: 'plus', pause: 'home', fams: 'plus', fam: 'plus', vdone: 'home', mood: 'home', fete: 'people', vanswer: 'home', vconfirm: 'home', audio: 'people', cotis: 'plus', coti: 'plus', cotiForm: 'plus', join: 'plus', search: 'home', calendars: 'agenda', home: 'home', people: 'people', person: 'people', messages: 'people', importContacts: 'people', agenda: 'agenda', item: 'agenda', plus: 'plus', bilan: 'plus', routines: 'plus', routine: 'plus', about: 'plus', settings: 'plus', gifts: 'plus', giftForm: 'plus', tontines: 'plus', tontine: 'plus', tontineForm: 'plus' };
 function go(name, p, replace) {
   if (!replace) stack.push(view);
   view = { name: name, p: p || {} }; ui = {};
@@ -1199,13 +1214,17 @@ function V_home() {
   h += '<div class="hello"><div class="stack" style="gap:4px"><h1 class="h1">' + (hourGreeting()) + (name ? ' ' + esc(name) : '') + '</h1><p class="muted">Voici vos priorités d\'aujourd\'hui</p></div>' +
     '<div class="row" style="gap:8px"><button type="button" class="iconbtn" data-act="go" data-to="pause" aria-label="Ne pas déranger"' + (paused() ? ' style="background:var(--orange-soft);color:var(--orange-ink)"' : '') + '>' + ic('bell') + '</button><button type="button" class="iconbtn" data-act="speakBrief" aria-label="Écouter mes priorités">' + ic('speaker') + '</button><button type="button" class="iconbtn" data-act="go" data-to="search" aria-label="Rechercher">' + ic('search') + '</button></div></div>';
   h += '<button type="button" class="talk" data-act="voice" aria-label="Parler à Best Support"><span class="m">' + ic('mic', 26) + '</span><span><b>Touchez et parlez</b><span class="s">Une tâche, un rendez-vous, une dette, une question : je m\'occupe du reste.' + (!N && FINE ? ' Raccourci clavier : M.' : '') + '</span></span></button>';
-  if (paused()) { var pu0 = new Date(Number(S.settings.pauseUntil)); h += '<div class="note o">' + ic('bell', 18) + '<span class="grow">Rappels en pause jusqu\'à ' + pad(pu0.getHours()) + ' h ' + pad(pu0.getMinutes()) + '.</span><button type="button" class="btn-link" style="min-height:24px" data-act="unpause">Reprendre</button></div>'; }
+  h += '<form class="row quickf" data-form="quick" novalidate style="gap:8px"><label for="q-t" class="sr-only">Écrire une tâche</label><input class="in grow" id="q-t" data-f="qt" value="' + esc(F.qt || '') + '" placeholder="Ou écrivez : payer la CIE vendredi" autocomplete="off" enterkeyhint="done"><button type="submit" class="iconbtn" style="background:var(--green);color:#fff;flex:none" aria-label="Enregistrer">' + ic('send', 20) + '</button></form>';
+  var late = lateItems();
+  if (late.length >= 2) h += '<button type="button" class="note o" style="width:100%;text-align:left;border:0;cursor:pointer;font:inherit" data-act="go" data-to="tri">' + ic('clock', 18) + '<span class="grow">' + plural(late.length, 'chose') + ' en retard. Faites le tri en une minute : fait, reporté ou supprimé.</span>' + ic('chev', 16) + '</button>';
+  if (!sbUser && !lsGet('bs-bk-hide') && (S.items.length + S.people.length) > 8 && S.settings.firstUse && diff(S.settings.firstUse, today()) >= 3 && !S.demo) h += '<div class="note">' + ic('lock', 18) + '<span class="grow">Protégez vos données : si vous perdez ce téléphone, tout est perdu. La connexion Google les garde en sécurité, gratuitement.</span><button type="button" class="btn-link" style="min-height:40px" data-act="setSec" data-v="compte">Protéger</button><button type="button" class="iconbtn" style="width:32px;height:32px;min-height:32px" data-act="bkHide" aria-label="Masquer">' + ic('x', 14) + '</button></div>';
+  if (paused()) { var pu0 = new Date(Number(S.settings.pauseUntil)); h += '<div class="note o">' + ic('bell', 18) + '<span class="grow">Rappels en pause jusqu\'à ' + pad(pu0.getHours()) + ' h ' + pad(pu0.getMinutes()) + '.</span><button type="button" class="btn-link" style="min-height:40px" data-act="unpause">Reprendre</button></div>'; }
   h += '<div class="chips" role="group" aria-label="Ajout rapide"><button type="button" class="chip" data-act="go" data-to="personForm">+ Proche</button><button type="button" class="chip" data-act="go" data-to="itemForm" data-type="dette">+ Dette</button><button type="button" class="chip" data-act="go" data-to="itemForm" data-type="evenement">+ Évènement</button><button type="button" class="chip" data-act="go" data-to="itemForm" data-type="tache">+ Tâche</button></div>';
-  if (updateInfo) h += '<div class="note o">' + ic('download', 18) + '<span class="grow">Nouvelle version ' + esc(updateInfo.version || '') + ' disponible.</span><a class="btn-link" style="min-height:24px" href="' + esc(updateInfo.apk || 'https://bestsupport.mrdnej.com/downloads/BestSupport.apk') + '" target="_blank" rel="noopener">Télécharger</a></div>';
-  if (surveyDue()) h += '<div class="note">' + ic('star', 18) + '<span class="grow">Une semaine avec Best Support : 3 questions rapides ?</span><button type="button" class="btn-link" style="min-height:24px" data-act="go" data-to="survey">Répondre</button></div>';
+  if (updateInfo) h += '<div class="note o">' + ic('download', 18) + '<span class="grow">Nouvelle version ' + esc(updateInfo.version || '') + ' disponible.</span><a class="btn-link" style="min-height:40px" href="' + esc(updateInfo.apk || 'https://bestsupport.mrdnej.com/downloads/BestSupport.apk') + '" target="_blank" rel="noopener">Télécharger</a></div>';
+  if (surveyDue()) h += '<div class="note">' + ic('star', 18) + '<span class="grow">Une semaine avec Best Support : 3 questions rapides ?</span><button type="button" class="btn-link" style="min-height:40px" data-act="go" data-to="survey">Répondre</button></div>';
   h += '<div class="beta"><b>BÊTA</b><span>De nouvelles améliorations arrivent régulièrement.</span></div>';
   if (N && WA_OK === false && S.settings.afterCall && !lsGet('bs-wa-hide')) h += waBlock(true);
-  if (S.demo) h += '<div class="note o">' + ic('info', 18) + '<span class="grow">Vous voyez des données d\'exemple.</span><button type="button" class="btn-link" style="min-height:24px" data-act="clearDemo">Effacer</button></div>';
+  if (S.demo) h += '<div class="note o">' + ic('info', 18) + '<span class="grow">Vous voyez des données d\'exemple.</span><button type="button" class="btn-link" style="min-height:40px" data-act="clearDemo">Effacer</button></div>';
   if (pr.rest) h += '<div class="note">' + ic('moon', 18) + '<span>C\'est votre jour de repos. Seules les urgences s\'affichent aujourd\'hui.</span></div>';
 
   prepsForTonight().forEach(function (pp) {
@@ -1318,6 +1337,10 @@ function V_person(p0) {
     (phonesOf(p).length ? '<div class="stack" style="gap:2px">' + phonesOf(p).map(function (x) { return '<p class="tiny muted">' + esc(PHONE_LABELS[x.label] || 'Autre') + ' : <span style="user-select:all;color:var(--fg);font-weight:700">' + esc(x.n) + '</span></p>'; }).join('') + '</div>' : '') + '</div>';
 
   if (giftMemo(p)) h += '<div class="note">' + ic('heart', 18) + '<span>' + esc(giftMemo(p)) + '.</span></div>';
+  if (p.likes) h += '<section class="card"><h2 class="h2">Goûts et idées cadeaux</h2><p style="white-space:pre-wrap">' + esc(p.likes) + '</p></section>';
+  var jr = p.journal || [];
+  h += '<section class="card"><h2 class="h2">Journal</h2><p class="small muted">Ce qui compte pour ' + esc(p.name) + ' : une nouvelle, un souci, une joie. Vous le retrouverez avant votre prochain appel.</p><form class="row" data-form="pnote" novalidate style="gap:8px"><label for="pn" class="sr-only">Ajouter au journal</label><input class="in grow" id="pn" data-f="pn" value="' + esc(F.pn || '') + '" placeholder="Ex. Son fils a eu son bac"><button type="submit" class="iconbtn" style="background:var(--green);color:#fff;flex:none" aria-label="Ajouter">' + ic('plus', 20) + '</button></form>' +
+    (jr.length ? '<div class="list">' + jr.slice(0, 12).map(function (e, i) { return '<div class="li"><span class="grow stack" style="gap:2px"><span>' + esc(e.t) + '</span><span class="sub">' + esc(rel(e.d)) + '</span></span><button type="button" class="iconbtn" style="width:36px;height:36px;min-height:36px" data-act="jDel" data-id="' + p.id + '" data-i="' + i + '" aria-label="Supprimer cette note">' + ic('x', 14) + '</button></div>'; }).join('') + '</div>' : '') + '</section>';
   h += '<button type="button" class="btn btn-ghost btn-block" data-act="go" data-to="audio" data-pid="' + p.id + '">' + ic('mic', 18) + ' Analyser un appel avec ' + esc(p.name) + '</button>';
   h += '<div class="grid2"><button type="button" class="btn btn-ghost" data-act="go" data-to="messages" data-id="' + p.id + '">' + ic('chat', 18) + ' Messages prêts</button><button type="button" class="btn btn-ghost" data-act="go" data-to="giftForm" data-person="' + p.id + '">' + ic('heart', 18) + ' Noter un don</button></div>';
   h += '<section class="card"><div class="row between"><h2 class="h2">Score de priorité</h2><span class="badge b-' + lv.k + '" style="font-size:15px">' + s.score + ' / 100</span></div><div class="bars">' +
@@ -1458,7 +1481,7 @@ function V_item(p0) {
   return h + '</div>';
 }
 function switchRow(label, on, act, id, field) {
-  return '<div class="row between" style="min-height:48px"><span style="font-weight:600">' + esc(label) + '</span><button type="button" class="switch" role="switch" aria-checked="' + on + '" aria-label="' + esc(label) + '" data-act="' + act + '" data-id="' + esc(id) + '" data-field="' + field + '"></button></div>';
+  return '<div class="row between swrow" style="min-height:48px;cursor:pointer" data-act="' + act + '" data-id="' + esc(id) + '" data-field="' + field + '"><span style="font-weight:600">' + esc(label) + '</span><button type="button" class="switch" role="switch" aria-checked="' + on + '" aria-label="' + esc(label) + '" data-act="' + act + '" data-id="' + esc(id) + '" data-field="' + field + '"></button></div>';
 }
 function V_missing() { return '<div class="screen nonav"><div class="card empty"><p>Cet élément n\'existe plus.</p><button type="button" class="btn btn-green" data-act="tab" data-to="home">Retour à l\'accueil</button></div></div>'; }
 
@@ -1509,6 +1532,7 @@ function V_personForm(p0) {
   h += '<div class="grid2"><div class="field"><label for="p-bday">Anniversaire</label><input class="in" id="p-bday" data-f="bday" type="date" value="' + esc(F.bday) + '"></div><div class="field"><label for="p-rhythm">Rythme (jours)</label><input class="in" id="p-rhythm" data-f="rhythm" type="number" inputmode="numeric" min="1" value="' + esc(F.rhythm) + '" placeholder="' + c.r + '"></div></div>';
   h += '<p class="tiny muted">Rythme : tous les combien de jours vous aimeriez avoir des nouvelles. Par défaut ' + c.r + ' jours pour « ' + c.label.toLowerCase() + ' ». L\'année de naissance n\'est pas utilisée.</p>';
   h += '<div class="field"><label for="p-last">Dernier contact</label><input class="in" id="p-last" data-f="last" type="date" value="' + esc(F.last) + '"></div>';
+  h += '<div class="field"><label for="p-likes">Goûts et idées cadeaux</label><textarea class="in" id="p-likes" data-f="likes" placeholder="Ex. Aime le bissap, la couleur bleue. Idée : un pagne wax">' + esc(F.likes || '') + '</textarea></div>';
   h += '<div class="field"><label for="p-notes">Notes</label><textarea class="in" id="p-notes" data-f="notes" placeholder="Ex. Préfère les appels le soir">' + esc(F.notes) + '</textarea></div>';
   h += '<button type="submit" class="btn btn-dark btn-block">Enregistrer</button></form></div>';
   return h;
@@ -1629,6 +1653,7 @@ function V_settings() {
     '<div class="field"><label for="s-theme">Apparence</label><select class="in" id="s-theme" data-f="theme"><option value=""' + (!F.theme ? ' selected' : '') + '>Comme le téléphone (automatique)</option><option value="light"' + (F.theme === 'light' ? ' selected' : '') + '>Clair</option><option value="dark"' + (F.theme === 'dark' ? ' selected' : '') + '>Sombre</option></select></div>' +
     '<div class="field"><label for="s-support">Numéro WhatsApp qui reçoit les retours testeurs (facultatif)</label><input class="in" id="s-support" data-f="support" type="tel" value="' + esc(F.support) + '" placeholder="07 00 00 00 00"></div>' +
     '<button type="submit" class="btn btn-dark btn-block">Enregistrer</button></form>';
+  h += '<section class="card"><h2 class="h2">Économie de données</h2><p class="small muted">Sur les données mobiles : pas de synchronisation automatique ni de téléchargement lourd. Tout reprend en Wi-Fi. La synchronisation manuelle reste possible.</p>' + switchRow('Économiser mes données mobiles', !!S.settings.dataSaver, 'setToggle', '', 'dataSaver') + '</section>';
   SEC.profil = h; h = '';
   h += notifCard();
   var allOn = S.settings.morning !== false && S.settings.weekly !== false && S.settings.checkin !== false && S.settings.moneyWeekly !== false && (S.settings.insist || 'forte') !== 'douce' && (!N || S.settings.afterCall);
@@ -1680,7 +1705,7 @@ function V_settings() {
   SEC.securite = h; h = '';
   h += '<section class="card">' + switchRow('Bouton « Signaler » sur les écrans', S.settings.reportBtn !== false, 'setToggle', '', 'reportBtn') + (N ? '<button type="button" class="btn btn-ghost" data-act="checkUpdate">' + ic('download', 18) + ' Vérifier les mises à jour</button>' : '') + '</section>';
   SEC.apropos = h;
-  var CATS = [['compte', 'user', 'Compte et synchronisation', sbUser ? 'Connecté' : 'Se connecter avec Google'], ['notif', 'bell', 'Notifications et rappels', allOn ? 'Tout est activé' : 'Certaines sont désactivées'], ['assistant', 'spark', 'Assistant et voix', S.settings.ai ? 'Assistant intelligent activé' : 'Voix, assistant intelligent'], ['appels', 'phone', 'Appels', N ? 'Journal, note après appel, transcription' : 'Transcription'], ['profil', 'user', 'Profil et affichage', 'Prénom, jour de repos, taille, thème'], ['securite', 'lock', 'Sécurité et sauvegarde', 'Verrouillage, copie de vos données'], ['apropos', 'info', 'Mises à jour', 'Version ' + VERSION]];
+  var CATS = [['compte', 'user', 'Compte et synchronisation', sbUser ? 'Connecté' : 'Se connecter avec Google'], ['notif', 'bell', 'Notifications et rappels', allOn ? 'Tout est activé' : 'Certaines sont désactivées'], ['assistant', 'spark', 'Assistant et voix', S.settings.ai ? 'Assistant intelligent activé' : 'Voix, assistant intelligent'], ['appels', 'phone', 'Appels', N ? 'Journal, note après appel, transcription' : 'Transcription'], ['profil', 'user', 'Profil et affichage', 'Prénom, jour de repos, taille, thème, données'], ['securite', 'lock', 'Sécurité et sauvegarde', 'Verrouillage, copie de vos données'], ['apropos', 'info', 'Mises à jour', 'Version ' + VERSION]];
   if (!sec || !SEC[sec]) {
     var o = '<div class="screen"><div class="row"><button type="button" class="iconbtn" data-act="back" aria-label="Retour">' + ic('back') + '</button><h1 class="h1">Paramètres</h1></div><div class="list">';
     o += CATS.map(function (c) { return '<button type="button" class="li" data-act="setSec" data-v="' + c[0] + '"><span class="av o">' + ic(c[1]) + '</span><span class="grow stack" style="gap:2px"><span class="ttl">' + esc(c[2]) + '</span><span class="sub">' + esc(c[3]) + '</span></span>' + ic('chev', 18) + '</button>'; }).join('');
@@ -1791,6 +1816,7 @@ function V_tontineForm(p0) {
   h += '<div class="grid2"><div class="field"><label for="t-amount">Cotisation (FCFA)</label><input class="in" id="t-amount" type="number" inputmode="numeric" min="0" step="500" data-f="amount" value="' + esc(F.amount) + '" placeholder="10000"></div>' +
     '<div class="field"><label for="t-freq">Rythme</label><select class="in" id="t-freq" data-f="freq"><option value="mensuel"' + (F.freq !== 'hebdo' ? ' selected' : '') + '>Chaque mois</option><option value="hebdo"' + (F.freq === 'hebdo' ? ' selected' : '') + '>Chaque semaine</option></select></div></div>';
   h += '<div class="field"><label for="t-start">Date du premier tour</label><input class="in" id="t-start" type="date" data-f="start" value="' + esc(F.start) + '"></div>';
+  h += '<button type="button" class="btn btn-ghost btn-block" data-act="drawOrder">' + ic('spark', 18) + ' Tirer au sort l\'ordre de passage</button>';
   h += '<div class="field"><label for="t-members">Membres, dans l\'ordre de passage (un par ligne)</label><textarea class="in" id="t-members" data-f="membersTxt" style="min-height:160px" placeholder="Awa&#10;Moi&#10;Koffi&#10;Tante Akissi">' + esc(F.membersTxt) + '</textarea></div>';
   h += '<p class="tiny muted">Écrivez « Moi » à votre place dans l\'ordre : l\'app saura quand c\'est votre tour et vous rappellera de cotiser.</p>';
   if (ui.err) h += '<p class="err" role="alert">' + esc(ui.err) + '</p>';
@@ -1988,11 +2014,21 @@ var MONTHS_RX = MONTHS.map(function (m) { return m.normalize('NFD').replace(/[̀
 var NUMWORDS = { 'un': 1, 'une': 1, 'deux': 2, 'trois': 3, 'quatre': 4, 'cinq': 5, 'six': 6, 'sept': 7, 'huit': 8, 'neuf': 9, 'dix': 10, 'quinze': 15, 'vingt': 20, 'trente': 30, 'cinquante': 50, 'cent': 100 };
 function parseSpeech(text) {
   var raw = String(text || '').trim(), t = ' ' + raw.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, "'") + ' ';
-  var r = { type: 'tache', title: '', personId: '', amount: '', dir: 'je_dois', due: '', time: '', checklistTxt: '' };
+  var r = { type: 'tache', title: '', personId: '', amount: '', dir: 'je_dois', due: '', time: '', checklistTxt: '', recur: '' };
   var td = today(), cut = [];
+  // répétition
+  var rm;
+  if ((rm = t.match(/\b(chaque|tous les|toutes les) (jours?|matins?|soirs?)\b/))) { r.recur = 'quotidien'; cut.push(rm[0].trim()); if (/matin/.test(rm[2])) r.time = '08:00'; if (/soir/.test(rm[2])) r.time = '19:00'; r.due = td; }
+  else if ((rm = t.match(/\b(chaque|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?\b/))) { r.recur = 'hebdo'; cut.push(rm[0].trim()); r.due = nextRoutineDate({ day: WEEKDAYS.indexOf(rm[2]) }, td); }
+  else if ((rm = t.match(/\b(chaque|toutes les) semaines?\b/))) { r.recur = 'hebdo'; cut.push(rm[0].trim()); }
+  else if ((rm = t.match(/\b(chaque|tous les) (mois|fin du mois|fin de mois)\b/))) { r.recur = 'mensuel'; cut.push(rm[0].trim()); }
+  else if ((rm = t.match(/\b(chaque|tous les) ans?\b|\bchaque annee\b/))) { r.recur = 'annuel'; cut.push(rm[0].trim()); }
   // date
   var m;
-  if (/apres[- ]demain/.test(t)) { r.due = addDays(td, 2); cut.push(/apres[- ]demain/); }
+  if (r.due) { }
+  else if (/(avant |d'ici )?(la )?fin (du|de ce) mois/.test(t)) { var fm = parse(td); r.due = iso(new Date(fm.getFullYear(), fm.getMonth() + 1, 0)); cut.push(/(avant |d'ici )?(la )?fin (du|de ce) mois/); }
+  else if (/(avant |d'ici )?(la )?fin de (la|cette) semaine/.test(t)) { r.due = nextRoutineDate({ day: 5 }, td); cut.push(/(avant |d'ici )?(la )?fin de (la|cette) semaine/); }
+  else if (/apres[- ]demain/.test(t)) { r.due = addDays(td, 2); cut.push(/apres[- ]demain/); }
   else if (/\bdemain\b/.test(t)) { r.due = addDays(td, 1); cut.push(/\bdemain\b/); }
   else if (/aujourd'?hui|ce soir|ce matin|tout a l'heure/.test(t)) { r.due = td; cut.push(/aujourd'?hui|ce soir|ce matin|tout a l'heure/); }
   else if ((m = t.match(/dans (\d+|[a-z]+) (jours?|semaines?|mois)/))) { var n = /\d/.test(m[1]) ? Number(m[1]) : (NUMWORDS[m[1]] || 1); r.due = /sem/.test(m[2]) ? addDays(td, 7 * n) : /mois/.test(m[2]) ? addMonths(td, n) : addDays(td, n); cut.push(/dans (\d+|[a-z]+) (jours?|semaines?|mois)/); }
@@ -2007,27 +2043,34 @@ function parseSpeech(text) {
   if ((m = t.match(/dans (\d+|une|un|deux|trois) (heures?|minutes?|min)\b/))) { var q = /\d/.test(m[1]) ? Number(m[1]) : (m[1] === 'deux' ? 2 : m[1] === 'trois' ? 3 : 1), at = new Date(Date.now() + q * (/^h/.test(m[2]) ? 3600000 : 60000)); r.due = iso(at); r.time = pad(at.getHours()) + ':' + pad(at.getMinutes()); cut.push(m[0].trim()); }
   else if ((m = t.match(/\b(a )?(\d{1,2}) ?(h|heures?)( ?(\d{2}))?( (du matin|de l'apres-midi|de l'apres midi|du soir))?\b/))) { var hh = Math.min(23, parseInt(m[2], 10)); if (m[7] && /apres|soir/.test(m[7]) && hh < 12) hh += 12; r.time = pad(hh) + ':' + (m[5] || '00'); cut.push(m[0].trim()); }
   else if (/\bmidi\b/.test(t)) { r.time = '12:00'; cut.push(/a midi|midi/); }
-  if (!r.time && /ce soir/.test(t)) r.time = '19:00';
-  if (/urgent|important|sans faute|absolument|imperativ|tres vite|au plus vite|priorit/.test(t)) r.imp = 'haute';
+  if (!r.time && /\b(ce |le |dans la |en )?soir(ee)?\b/.test(t) && !/soiree (de|d')/.test(t)) { r.time = '19:00'; cut.push(/\b(ce |le |dans la |en )?soir\b/); }
+  if (!r.time && /\b(ce |le |dans la |en )?matin(ee)?\b/.test(t)) { r.time = '08:00'; cut.push(/\b(ce |le |dans la |en )?matin(ee)?\b/); }
+  if (!r.time && /\b(cet |l')?apres[- ]midi\b/.test(t)) { r.time = '15:00'; cut.push(/\b(cet |l')?apres[- ]midi\b/); }
+  if (/en journee|dans la journee/.test(t)) cut.push(/en journee|dans la journee/);
+  if (/urgent|important|sans faute|absolument|imperativ|tres vite|au plus vite|priorit/.test(t)) { r.imp = 'haute'; cut.push(/\b(c'est )?(tres )?(urgent|important)e?\b,?|\bsans faute\b|\babsolument\b|\bau plus vite\b/); }
   if (!r.due && /en journee|dans la journee|aujourd'hui|tout a l'heure|tantot/.test(t)) r.due = today();
   // montant
-  if ((m = t.match(/(\d+(?:[ .]\d{3})*)\s*(mille)?\s*(francs?|fcfa|cfa|f)\b/)) || (m = t.match(/(\d+(?:[ .]\d{3})*)\s*(mille)\b/))) {
+  if ((m = t.match(/(\d+(?:[ .]\d{3})*)\s*(mille)?\s*(francs?|fcfa|cfa|f)\b/)) || (m = t.match(/(\d+(?:[ .]\d{3})*)\s*(mille)\b/)) || (/rembours|cotis|dette|\bdoit\b|\bdois\b|prete|pret\b|\brend/.test(t) && (m = t.match(/\b(\d{1,3}(?:[ .]\d{3})+|\d{4,7})\b(?! ?h)/)))) {
     var v = parseInt(m[1].replace(/[ .]/g, ''), 10); if (m[2]) v *= 1000; r.amount = v; cut.push(m[0].trim());
   }
   // personne
   var p = matchPersonInText(raw); if (p) r.personId = p.id;
   // type
-  if (/rembours|dette|\bdoit\b|\bdois\b|prete|emprunt|recuperer|argent|\brend\b|rendre/.test(t) && r.amount) {
+  if (/rembours|dette|\bdoit\b|\bdois\b|prete|emprunt|recuperer|argent|\brend\b|rendre|cotis/.test(t) && r.amount) {
     r.type = 'dette'; r.dir = /me doit|m'a emprunte|lui ai prete|recuperer|me rembourse|me rend/.test(t) ? 'on_me_doit' : 'je_dois';
+  } else if (/^ (acheter|payer|envoyer|apporter|passer|aller|faire|preparer|commander|recuperer|deposer|chercher)\b/.test(t.replace(/^ (il faut (que je |)|je dois |rappelle[- ]moi (de |d')?|n'oublie pas (de |d')?|urgent,? )/, ' '))) {
+    r.type = /envoyer|apporter/.test(t) && r.personId ? 'engagement' : 'tache';
   } else if (/mariage|funerailles|obseques|enterrement|bapteme|anniversaire|reunion|ceremonie|fete|messe|culte|\bdot\b|voyage|veillee|rendez-vous|rendez vous|rdv|hopital|hôpital|medecin|docteur|consultation|entretien/.test(t)) {
     r.type = 'evenement'; r.checklistTxt = templateFor(t).join('\n');
-  } else if (/promis|envoyer|appeler|passer voir|rendre|apporter|donner/.test(t)) r.type = 'engagement';
+  } else if (/promis|envoyer|appeler|rappeler|\brappelle\b|passer voir|rendre|apporter|donner|nouvelles/.test(t)) r.type = 'engagement';
   // titre
-  var title = raw.replace(/^((bon|alors|donc|ok|okay|euh|ah|et puis|ensuite|aussi|et|best support)[\s,]+)+/i, '').replace(/^(il faut |faut |je veux |j'aimerais |peux-tu |tu peux )?(cale[rz]?|programme[rz]?|planifie[rz]?|fixe[rz]?|mets|mettre|ajoute[rz]?|note[rz]?|enregistre[rz]?|cr[ée]e[rz]?|prends|prendre|inscris|inscrire)( moi)?\s+(un |une |le |la |les |l')?/i, '').replace(/^(rappelle[- ]moi( de| d')?|rappelle[- ]moi que|note( que)?|il faut que je|je dois|n'oublie pas( de| d')?|penser a|pense a)\s*/i, '');
+  var title = raw.replace(/^((bon|alors|donc|ok|okay|euh|ah|et puis|ensuite|aussi|et|best support)[\s,]+)+/i, '').replace(/^(il faut |faut |je veux |j'aimerais |peux-tu |tu peux )?(cale[rz]?|programme[rz]?|planifie[rz]?|fixe[rz]?|mets|mettre|ajoute[rz]?|note[rz]?|enregistre[rz]?|cr[ée]e[rz]?|inscris|inscrire)( moi)?\s+(un |une |le |la |les |l')?/i, '').replace(/^(rappelle[- ]moi( de| d')?|rappelle[- ]moi que|note( que)?|il faut que je|je dois|n'oublie pas( de| d')?|penser a|pense a)\s*/i, '');
   cut.forEach(function (c) { var rx = c instanceof RegExp ? new RegExp(c.source, 'i') : null; if (rx) { var nf = title.normalize('NFD').replace(/[̀-ͯ]/g, ''); var mm = nf.match(rx); if (mm) title = title.slice(0, mm.index) + title.slice(mm.index + mm[0].length); } else { var idx = title.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().indexOf(c); if (idx >= 0) title = title.slice(0, idx) + title.slice(idx + c.length); } });
   for (var k = 0; k < 3; k++) title = title.replace(/[\s,.!?…]+$/g, '').replace(/\s+(le|la|les|l'|à|a|de|d'|du|des|pour|ce|cette|et|avec)$/i, '');
-  title = title.replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$1').replace(/^[\s,.]+|[\s,.]+$/g, '');
+  title = title.replace(/\s{2,}/g, ' ').replace(/\b(de|d'|du) (pour|à|a|le|la|les|au|aux)\b/gi, '$2').replace(/\s+([,.])/g, '$1').replace(/^[\s,.]+|[\s,.]+$/g, '');
+  title = title.replace(/^(il faut que je |faut que je |je dois )/i, '').replace(/^rappelle\b/i, 'Rappeler').replace(/^appelle\b/i, 'Appeler').replace(/^(payes?|paie)\b/i, 'Payer').replace(/^envoie\b/i, 'Envoyer').replace(/^ach[eè]te\b/i, 'Acheter');
   r.title = title ? title.charAt(0).toUpperCase() + title.slice(1) : raw;
+  if (r.type === 'dette' && r.amount && r.title.split(/\s+/).length <= 4) { var pz = p ? p.name : ''; r.title = /^cotis/i.test(r.title) ? r.title : r.dir === 'on_me_doit' ? (pz ? pz + ' me rend ' : 'Récupérer ') + money(r.amount) : 'Rembourser ' + (pz ? pz + ' ' : '') + '(' + money(r.amount) + ')'; }
   if (p) { var nx = p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); r.title = r.title.replace(new RegExp(nx, 'i'), p.name); }
   if (!r.due) r.due = addDays(td, 1);
   return r;
@@ -2175,7 +2218,7 @@ function localDictation(text, pid) {
     if (pid && !r.personId) r.personId = pid;
     var rp = r.personId ? person(r.personId) : null;
     if (r.type === 'dette' && r.amount && r.title.split(/\s+/).length <= 4) r.title = r.dir === 'on_me_doit' ? (rp ? rp.name + ' me rend ' : 'Récupérer ') + money(r.amount) : 'Rembourser ' + (rp ? rp.name + ' ' : '') + '(' + money(r.amount) + ')';
-    var it = { id: uid(), type: r.type, title: r.title, personId: r.personId || '', amount: r.type === 'dette' ? (Number(r.amount) || '') : '', dir: r.dir || 'je_dois', due: r.due || addDays(today(), 1), time: r.time || '', place: '', notes: 'Dicté : « ' + sg.slice(0, 300) + ' »', checklist: r.type === 'evenement' ? String(r.checklistTxt || '').split('\n').filter(Boolean) : [], remindEve: true, remindDay: true, recur: '', imp: r.imp || '', done: false, created: today() };
+    var it = { id: uid(), type: r.type, title: r.title, personId: r.personId || '', amount: r.type === 'dette' ? (Number(r.amount) || '') : '', dir: r.dir || 'je_dois', due: r.due || addDays(today(), 1), time: r.time || '', place: '', notes: 'Dicté : « ' + sg.slice(0, 300) + ' »', checklist: r.type === 'evenement' ? String(r.checklistTxt || '').split('\n').filter(Boolean) : [], remindEve: true, remindDay: true, recur: r.recur || '', imp: r.imp || '', done: false, created: today() };
     S.items.push(it); made.push(it);
   });
   if (!made.length) { toast("Je n'ai pas compris de tâche. Réessayez avec une date, par exemple « demain à 10 h »."); return; }
@@ -2367,6 +2410,8 @@ function voiceCommand(text) {
   if (/(reprends|reprendre|relance) (les )?rappels|fin de (la )?pause/.test(t)) { setPause(0, ''); return true; }
   if (/(recap|resume|bilan) (de )?(ma |la )?journee|comment s'est passee ma journee/.test(t)) { F = {}; stack.push(view); view = { name: 'recap', p: {} }; ui = {}; render(); speak(recapText()); return true; }
   if (/point argent|combien (d'argent|on me doit au total)|mes finances/.test(t)) { F = {}; stack.push(view); view = { name: 'money', p: {} }; ui = {}; render(); var mm = moneyData(); speak('On vous doit ' + money(mm.owedSum) + '. Vous devez ' + money(mm.oweSum) + '.'); return true; }
+  var nm = t.match(/^ (note|retiens|souviens-toi|n'oublie pas) (sur|pour|que|qu') ?(.+)$/);
+  if (nm && !/\b(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d+ ?h|rappel)\b/.test(t)) { var pj = matchPersonInText(text); if (pj) { pj.journal = pj.journal || []; var body = text.replace(/^\s*(note|retiens|souviens-toi|n'oublie pas)\s+(sur|pour|que|qu')?\s*/i, '').replace(new RegExp('^' + pj.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[:,]?\\s*', 'i'), ''); pj.journal.unshift({ d: today(), t: body.charAt(0).toUpperCase() + body.slice(1) }); save(); F = {}; stack = [{ name: 'home', p: {} }]; view = { name: 'person', p: { id: pj.id } }; ui = {}; render(); speak('C\'est noté dans le journal de ' + pj.name + '.'); return true; } }
   // Appeler quelqu'un
   var m = t.match(/^ (appelle|appeler|telephone a|telephoner a|appel) (.+)$/);
   if (m) { var pc = matchPersonInText(text); if (pc && personTel(pc)) { toast('Appel de ' + pc.name + '…'); window.location.href = telLink(personTel(pc)); return true; } }
@@ -2500,6 +2545,7 @@ function pickAsrModel() {
   });
 }
 function runTranscription(blob, name) {
+  if (saverBlocks()) { ui.au = { stage: 'error', name: name || 'audio', err: 'Mode économie de données : la transcription télécharge un modèle de 80 à 250 Mo. Connectez-vous au Wi-Fi, ou désactivez le mode économie dans Paramètres.' }; render(); return; }
   ui.au = { stage: 'decode', name: name || 'audio', pct: 0, text: '', props: null, err: '' }; render();
   decodeAudioBlob(blob).then(function (d) {
     if (d.seconds > 45 * 60) throw new Error('Fichier trop long (plus de 45 minutes).');
@@ -2621,7 +2667,7 @@ function searchResults() {
 /* Compte Google et synchronisation entre appareils */
 var sb = null, sbUser = null, syncBusy = false, syncErr = '', syncTimer = null;
 var SYNC_COLS = ['people', 'items', 'contacts', 'routines', 'tontines', 'gifts', 'cotis'];
-var LOCAL_SETTINGS = ['pauseUntil', 'afterCall', 'asrModel', 'voice', 'voiceRate', 'lock', 'pinHash', 'callSync', 'callSince', 'calIds', 'calSyncAt', 'lastUpdateCheck', 'updateInfo', 'seenVersion', 'onboarded', 'firstUse', 'zoom', 'theme'];
+var LOCAL_SETTINGS = ['dataSaver', 'pauseUntil', 'afterCall', 'asrModel', 'voice', 'voiceRate', 'lock', 'pinHash', 'callSync', 'callSince', 'calIds', 'calSyncAt', 'lastUpdateCheck', 'updateInfo', 'seenVersion', 'onboarded', 'firstUse', 'zoom', 'theme'];
 function hashStr(t) { var h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return h; }
 function syncRecords() {
   var out = {};
@@ -2656,8 +2702,11 @@ function applyRow(row) {
   var recs = syncRecords(); if (recs[key]) Y.h[key] = hashStr(JSON.stringify(recs[key].obj)); else delete Y.h[key];
   return true;
 }
+function onCellular() { try { var c = navigator.connection; return !!(c && (c.type === 'cellular' || c.saveData)); } catch (e) { return false; } }
+function saverBlocks() { return !!S.settings.dataSaver && onCellular(); }
 function syncNow(manual) {
   if (!sb || !sbUser || syncBusy) return Promise.resolve();
+  if (!manual && saverBlocks()) return Promise.resolve();
   if (typeof navigator.onLine === 'boolean' && !navigator.onLine) { if (manual) toast('Pas de connexion : la synchronisation reprendra toute seule.'); return Promise.resolve(); }
   syncBusy = true; syncErr = '';
   stampChanges();
@@ -3018,6 +3067,7 @@ function V_report(p0) {
 
 /* Nouveautés et questionnaire */
 var NEWS = [
+  { v: '1.4 bêta', items: ['Écrivez directement sur l\'accueil : « payer la CIE vendredi » suffit, comme à l\'oral', 'Meilleure compréhension : matin, soir, après-midi, fin du mois, « chaque dimanche » (répétition), montants sans « francs », cotisations', 'Faire le tri : quand des choses traînent, un écran pour décider en une minute (fait, demain, dans une semaine, supprimer)', 'Journal par proche : notez ce qui compte pour lui, et ses goûts et idées cadeaux', 'Dites « note sur Koffi : son fils a eu son bac » et c\'est rangé dans son journal', 'Tontine : tirage au sort de l\'ordre de passage', 'Mode économie de données mobiles', 'Interrupteurs plus faciles à toucher', 'Rappel pour protéger vos données avec la connexion Google'] },
   { v: '1.3.2 bêta', items: ['Paramètres rangés par thème : compte, notifications, assistant, appels, profil, sécurité', 'Une seule coche pour activer toutes les notifications'] },
   { v: '1.3.1 bêta', items: ['Rappels affichés en pop-up en haut de l\'écran, avec son et vibration', 'Paramètres : bouton « Tester » et accès direct aux réglages de notification'] },
   { v: '1.3 bêta', items: ['Le soir : le récap de votre journée (fait, reste, demain) à lire ou écouter, puis « Comment vous sentez-vous ? »', 'Après des funérailles, une visite à l\'hôpital, une naissance ou un examen : « Prendre des nouvelles » s\'ajoute tout seul quelques jours après', 'Ne pas déranger (cloche en haut de l\'accueil) : pause d\'1 h, 2 h, jusqu\'à ce soir, puis un seul résumé. Nuit calme de 22 h à 6 h 30', 'Famille : confiez une tâche à un proche, elle apparaît chez lui avec ses rappels', 'Point argent : chaque semaine, ce qu\'on vous doit, ce que vous devez, tontines et cotisations'] },
@@ -3082,7 +3132,7 @@ function V_lock() {
     (N && S.settings.lock === 'bio' ? '<button type="button" class="btn btn-ghost btn-block" data-act="bio">Utiliser l\'empreinte</button>' : '') + '</form></div>';
 }
 
-var VIEWS = { recap: V_recap, money: V_money, pause: V_pause, fams: V_fams, fam: V_fam, vdone: V_vdone, mood: V_mood, fete: V_fete, vanswer: V_vanswer, vconfirm: V_vconfirm, audio: V_audio, afterCall: V_afterCall, cotis: V_cotis, coti: V_coti, cotiForm: V_cotiForm, join: V_join, search: V_search, report: V_report, news: V_news, survey: V_survey, calendars: V_calendars, messages: V_messages, gifts: V_gifts, giftForm: V_giftForm, tontines: V_tontines, tontine: V_tontine, tontineForm: V_tontineForm, importContacts: V_importContacts, splash: V_splash, onb: V_onb, home: V_home, people: V_people, person: V_person, agenda: V_agenda, item: V_item, itemForm: V_itemForm, personForm: V_personForm, plus: V_plus, bilan: V_bilan, routines: V_routines, routine: V_routine, about: V_about, settings: V_settings };
+var VIEWS = { tri: V_tri, recap: V_recap, money: V_money, pause: V_pause, fams: V_fams, fam: V_fam, vdone: V_vdone, mood: V_mood, fete: V_fete, vanswer: V_vanswer, vconfirm: V_vconfirm, audio: V_audio, afterCall: V_afterCall, cotis: V_cotis, coti: V_coti, cotiForm: V_cotiForm, join: V_join, search: V_search, report: V_report, news: V_news, survey: V_survey, calendars: V_calendars, messages: V_messages, gifts: V_gifts, giftForm: V_giftForm, tontines: V_tontines, tontine: V_tontine, tontineForm: V_tontineForm, importContacts: V_importContacts, splash: V_splash, onb: V_onb, home: V_home, people: V_people, person: V_person, agenda: V_agenda, item: V_item, itemForm: V_itemForm, personForm: V_personForm, plus: V_plus, bilan: V_bilan, routines: V_routines, routine: V_routine, about: V_about, settings: V_settings };
 function navHtml() {
   var cur = TAB_OF[view.name] || '';
   var b = function (id, icon, label) { return '<button type="button" data-act="tab" data-to="' + id + '"' + (cur === id ? ' aria-current="page"' : '') + '>' + ic(icon, 22) + label + '</button>'; };
@@ -3099,7 +3149,7 @@ function render() {
 
 /* ---------- Actions ---------- */
 function addFromProposal(r) {
-  S.items.push({ id: uid(), type: r.type, title: r.title, personId: r.personId || '', amount: r.type === 'dette' ? (Number(r.amount) || '') : '', dir: r.dir || 'je_dois', due: r.due || '', time: r.time || '', place: '', notes: r.source ? 'Extrait : « ' + r.source.slice(0, 300) + ' »' : '', checklist: r.type === 'evenement' ? String(r.checklistTxt || '').split('\n').filter(Boolean) : [], remindEve: true, remindDay: true, recur: '', imp: r.imp || '', done: false, created: today() });
+  S.items.push({ id: uid(), type: r.type, title: r.title, personId: r.personId || '', amount: r.type === 'dette' ? (Number(r.amount) || '') : '', dir: r.dir || 'je_dois', due: r.due || '', time: r.time || '', place: '', notes: r.source ? 'Extrait : « ' + r.source.slice(0, 300) + ' »' : '', checklist: r.type === 'evenement' ? String(r.checklistTxt || '').split('\n').filter(Boolean) : [], remindEve: true, remindDay: true, recur: r.recur || '', imp: r.imp || '', done: false, created: today() });
 }
 function markContact(p) { S.contacts.push({ id: uid(), personId: p.id, date: today(), how: 'contact' }); p.last = today(); }
 function openKey(key) {
@@ -3224,6 +3274,12 @@ var ACT = {
     if (v && notifState() !== 'granted') { try { ACT.askNotif(); } catch (e) { } }
     save(); render(); toast(v ? 'Toutes les notifications sont activées.' : 'Notifications réduites au minimum : la veille et le jour même.');
   },
+  triDone: function (d) { var it = item(d.id); if (!it) return; var snap = snapshot(); if (it.type === 'dette') { it.payments = it.payments || []; var rem = remaining(it); if (rem > 0) it.payments.push({ date: today(), amount: rem }); } completeItem(it); save(); render(); toast("C'est noté. " + cheer(), snap); },
+  triMove: function (d) { var it = item(d.id); if (!it) return; it.due = addDays(today(), Number(d.n)); save(); render(); toast('Reporté au ' + fmtLong(it.due).toLowerCase() + '.'); },
+  triDel: function (d) { var snap = snapshot(); S.items = S.items.filter(function (x) { return x.id !== d.id; }); save(); render(); toast('Supprimé.', snap); },
+  bkHide: function () { lsSet('bs-bk-hide', '1'); render(); },
+  drawOrder: function () { var L = String(F.membersTxt || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); if (L.length < 2) { toast('Ajoutez d\'abord les membres.'); return; } for (var i = L.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = L[i]; L[i] = L[j]; L[j] = tmp; } F.membersTxt = L.join('\n'); render(); toast('Ordre tiré au sort : ' + L[0] + ' reçoit en premier.'); },
+  jDel: function (d) { var p = person(d.id); if (!p || !p.journal) return; p.journal.splice(Number(d.i), 1); save(); render(); },
   setAsr: function (d) { S.settings.asrModel = d.v; save(); render(); },
   voiceFor: function (d) { startVoice(d.pid || ''); },
   nothingToNote: function (d) { var pp = d.pid ? person(d.pid) : null; if (pp) { markContact(pp); save(); } tab('home'); toast(pp ? 'Contact noté avec ' + pp.name + '.' : 'Très bien.'); },
@@ -3323,6 +3379,8 @@ var ACT = {
   resetAll: function () { var snap = snapshot(); if (sb && sbUser) { try { sb.auth.signOut(); } catch (e) { } sbUser = null; } S = fresh(); save(); applyTheme(); F = {}; stack = []; view = { name: 'splash', p: {} }; ui = {}; render(); toast('Toutes les données ont été effacées.', snap); }
 };
 var SUBMIT = {
+  quick: function () { var t = (F.qt || '').trim(); if (!t) return; F.qt = ''; handleDictation(t, ''); },
+  pnote: function () { var p = person(view.p.id), t = (F.pn || '').trim(); if (!p || !t) return; p.journal = p.journal || []; p.journal.unshift({ d: today(), t: t }); markContact(p); F.pn = ''; save(); render(); toast('Noté dans le journal de ' + p.name + '.'); },
   famNew: function () {
     var n = (F.fmn || '').trim(); if (!n) return;
     if (!sbUser) { toast('Connectez-vous avec Google pour partager.'); return; }
@@ -3361,7 +3419,7 @@ var SUBMIT = {
   },
   person: function () {
     var name = (F.name || '').trim(); if (!name) { ui.err = 'Indiquez un nom ou un surnom.'; render(); return; }
-    var data = { name: name, phones: (F.phones || []).map(function (x) { return { n: String(x.n || '').trim(), label: x.label || 'appel' }; }).filter(function (x) { return x.n; }), circle: F.circle || 'amis', bday: F.bday || '', rhythm: F.rhythm || '', last: F.last || today(), notes: F.notes || '' };
+    var data = { likes: (F.likes || '').trim(), name: name, phones: (F.phones || []).map(function (x) { return { n: String(x.n || '').trim(), label: x.label || 'appel' }; }).filter(function (x) { return x.n; }), circle: F.circle || 'amis', bday: F.bday || '', rhythm: F.rhythm || '', last: F.last || today(), notes: F.notes || '' };
     var ex = view.p.id ? person(view.p.id) : null;
     if (ex) Object.assign(ex, data); else S.people.push(Object.assign({ id: uid(), created: today() }, data));
     save(); F = {}; if (view.p.after) { stack = []; tab(view.p.after); } else back(); toast(ex ? 'Modifications enregistrées.' : name + ' ajouté à vos proches.');
@@ -3515,7 +3573,7 @@ if (N) { syncCalendar(false); checkUpdate(false); updateWidget(); }
 flushOutbox();
 
 // exposé pour les tests
-window.__BS = { setSb: function (x, u) { sb = x; sbUser = u; }, checkReminders: checkReminders, speechText: speechText, sync: syncNow, parse: parseSpeech, personScore: personScore, priorities: priorities, ics: ics, gcal: gcal, holidays: holidays, easter: easter, S: function () { return S; } };
+window.__BS = { nav: function (n, p) { stack = [{ name: 'home', p: {} }]; view = { name: n, p: p || {} }; ui = {}; F = {}; render(); }, views: function () { return Object.keys(VIEWS); }, setSb: function (x, u) { sb = x; sbUser = u; }, checkReminders: checkReminders, speechText: speechText, sync: syncNow, parse: parseSpeech, personScore: personScore, priorities: priorities, ics: ics, gcal: gcal, holidays: holidays, easter: easter, S: function () { return S; } };
 })();
 </script>
 

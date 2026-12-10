@@ -1,6 +1,6 @@
 {
-  "build": 25,
-  "version": "1.3.2 bêta",
+  "build": 26,
+  "version": "1.4 bêta",
   "apk": "https://bestsupport.mrdnej.com/downloads/BestSupport.apk",
-  "notes": "Paramètres rangés par thème et une seule coche pour toutes les notifications."
+  "notes": "Saisie écrite rapide, faire le tri, journal par proche, meilleure compréhension."
 }
